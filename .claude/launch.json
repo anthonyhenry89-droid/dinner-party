@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dinner-party-web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["web.py"],
+      "cwd": "/Users/anthony/Projects/dinner-party",
+      "port": 8377
+    }
+  ]
+}

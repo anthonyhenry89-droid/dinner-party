@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Dinner Party</title>
+<style>
+  :root {
+    --bg: #171210; --panel: #221a15; --panel2: #2a2019; --edge: #3a2d23;
+    --ink: #f0e6d3; --dim: #a8967c; --gold: #d4a94e; --red: #cf6a5e;
+    --green: #8fae72; --amber: #e0b15c;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 14px 22px 10px; border-bottom: 1px solid var(--edge);
+    display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 20px; letter-spacing: 4px; color: var(--gold);
+    font-weight: normal; text-transform: uppercase;
+  }
+  #roundlbl { color: var(--dim); font-size: 14px; }
+  #meter { flex: 1; min-width: 160px; max-width: 340px; align-self: center; }
+  .barwrap { background: var(--panel2); border: 1px solid var(--edge);
+             height: 14px; border-radius: 7px; overflow: hidden; }
+  .barwrap .fill { height: 100%; background: var(--gold); transition: width .5s, background .5s; }
+  #meterlbl { font-size: 11px; color: var(--dim); letter-spacing: 1px; text-transform: uppercase; }
+  main { flex: 1; display: flex; overflow: hidden; }
+  #feed { flex: 1; overflow-y: auto; padding: 18px 26px; scroll-behavior: smooth; }
+  aside {
+    width: 250px; border-left: 1px solid var(--edge); padding: 14px;
+    overflow-y: auto; background: var(--panel);
+  }
+  .guest { background: var(--panel2); border: 1px solid var(--edge);
+           border-radius: 8px; padding: 9px 11px; margin-bottom: 10px; }
+  .guest .gname { color: var(--gold); font-size: 14px; }
+  .guest .gtag { color: var(--dim); font-size: 11px; font-style: italic; margin-bottom: 6px; }
+  .mini { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  .mini span { font-size: 10px; color: var(--dim); width: 62px;
+               text-transform: uppercase; letter-spacing: 1px; }
+  .mini .barwrap { flex: 1; height: 7px; }
+  .badge { display: inline-block; font-size: 10px; letter-spacing: 1px; color: #fff;
+           background: var(--red); border-radius: 4px; padding: 1px 6px; margin-top: 6px; }
+  /* feed items */
+  .ev { margin-bottom: 12px; max-width: 720px; animation: fade .35s; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+  .brief { color: var(--dim); font-style: italic; white-space: pre-line;
+           border-left: 3px solid var(--gold); padding-left: 12px; }
+  .roundmark { text-align: center; color: var(--dim); letter-spacing: 5px;
+               font-size: 12px; text-transform: uppercase; margin: 20px 0 14px;
+               border-bottom: 1px solid var(--edge); padding-bottom: 8px; }
+  .comp { background: #3a2d16; border: 1px solid #6b5426; border-radius: 8px;
+          padding: 10px 14px; color: var(--amber); font-style: italic; }
+  .narr { color: var(--dim); font-style: italic; }
+  .reveal { background: #3d1f1c; border: 1px solid #7a3b34; border-radius: 8px;
+            padding: 10px 14px; color: #f2b8ae; }
+  .line .who { color: var(--gold); font-variant: small-caps; letter-spacing: 1px; }
+  .line .acttag { font-size: 10px; color: var(--bg); border-radius: 4px;
+                  padding: 1px 5px; margin-left: 6px; vertical-align: 2px;
+                  letter-spacing: 1px; text-transform: uppercase; }
+  .tag-want { background: var(--gold); } .tag-jab { background: var(--red); }
+  .tag-crack { background: var(--amber); } .tag-safe, .tag-react { background: var(--dim); }
+  .playerline .who { color: var(--green); }
+  .typing { color: var(--dim); font-style: italic; }
+  .typing .dots::after { content: ''; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ''; } 25% { content: '.'; }
+                    50% { content: '..'; } 75% { content: '...'; } }
+  .ending { background: var(--panel2); border: 1px solid var(--gold); border-radius: 10px;
+            padding: 16px 20px; white-space: pre-line; }
+  /* action bar */
+  footer { border-top: 1px solid var(--edge); background: var(--panel); padding: 12px 22px; }
+  #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  button {
+    background: var(--panel2); color: var(--ink); border: 1px solid var(--edge);
+    border-radius: 8px; padding: 8px 14px; font-family: inherit; font-size: 13px;
+    cursor: pointer; transition: border-color .15s;
+  }
+  button:hover:enabled { border-color: var(--gold); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { border-color: var(--gold); color: var(--gold); }
+  #targets { display: none; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  #targets.open { display: flex; }
+  #sayrow { display: flex; gap: 8px; }
+  #sayrow input {
+    flex: 1; background: var(--panel2); border: 1px solid var(--edge); color: var(--ink);
+    border-radius: 8px; padding: 8px 12px; font-family: inherit; font-size: 14px;
+  }
+  #sayrow input:focus { outline: none; border-color: var(--gold); }
+  #llmnote { font-size: 11px; color: var(--dim); margin-top: 6px; }
+  @media (max-width: 760px) {
+    main { flex-direction: column; }
+    aside { width: 100%; border-left: none; border-top: 1px solid var(--edge);
+            display: flex; gap: 8px; overflow-x: auto; }
+    .guest { min-width: 180px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>The Dinner Party</h1>
+  <span id="roundlbl">&nbsp;</span>
+  <div id="meter">
+    <div id="meterlbl">Evening &middot; courses 0/6</div>
+    <div class="barwrap"><div class="fill" id="eveningfill" style="width:65%"></div></div>
+  </div>
+  <button id="newbtn" title="Start a fresh episode">New episode</button>
+</header>
+<main>
+  <div id="feed"></div>
+  <aside id="guests"></aside>
+</main>
+<footer>
+  <div id="targets"></div>
+  <div id="actions"></div>
+  <div id="sayrow">
+    <input id="sayinput" maxlength="140"
+           placeholder='Say something to the table&hellip; (they will react)'>
+    <button id="saybtn" class="primary">Say it</button>
+  </div>
+  <div id="llmnote"></div>
+</footer>
+<script>
+'use strict';
+let since = 0, state = null, busy = false;
+const $ = id => document.getElementById(id);
+const feed = $('feed');
+
+function el(cls, html) {
+  const d = document.createElement('div');
+  d.className = 'ev ' + cls;
+  d.innerHTML = html;
+  feed.appendChild(d);
+  feed.scrollTop = feed.scrollHeight;
+  return d;
+}
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function renderEvent(e) {
+  if (e.type === 'brief') el('brief', esc(e.text));
+  else if (e.type === 'round')
+    el('roundmark', 'Round ' + e.round + ' of ' + e.rounds);
+  else if (e.type === 'complication') el('comp', esc(e.text));
+  else if (e.type === 'narration') el('narr', esc(e.text));
+  else if (e.type === 'reveal') el('reveal', esc(e.text));
+  else if (e.type === 'player_line')
+    el('line playerline', '<span class="who">Margaret</span> &mdash; &ldquo;' + esc(e.text) + '&rdquo;');
+  else if (e.type === 'line')
+    el('line', '<span class="who">' + esc(e.name) + '</span>' +
+       '<span class="acttag tag-' + e.tag + '">' + e.tag + '</span>' +
+       ' &mdash; &ldquo;' + esc(e.text) + '&rdquo;');
+  else if (e.type === 'ending') el('ending', esc(e.text));
+}
+
+function barColor(v, invert) {
+  const good = invert ? v < 40 : v > 60;
+  const bad = invert ? v > 75 : v < 30;
+  return bad ? 'var(--red)' : (good ? 'var(--green)' : 'var(--amber)');
+}
+
+function renderState() {
+  $('roundlbl').textContent = state.phase === 'over'
+    ? 'The evening is over' : 'Round ' + state.round + ' of ' + state.rounds;
+  $('meterlbl').textContent =
+    'Evening ' + state.evening + '/100 · courses ' + state.course + '/' + state.courses_total;
+  const f = $('eveningfill');
+  f.style.width = state.evening + '%';
+  f.style.background = barColor(state.evening, false);
+  $('llmnote').textContent = state.llm;
+
+  const g = $('guests');
+  g.innerHTML = '';
+  state.guests.forEach(x => {
+    const d = document.createElement('div');
+    d.className = 'guest';
+    d.innerHTML =
+      '<div class="gname">' + esc(x.name) + '</div>' +
+      '<div class="gtag">' + esc(x.tag) + '</div>' +
+      '<div class="mini"><span>composure</span><div class="barwrap">' +
+      '<div class="fill" style="width:' + x.composure + '%;background:' +
+      barColor(x.composure, false) + '"></div></div></div>' +
+      '<div class="mini"><span>suspicion</span><div class="barwrap">' +
+      '<div class="fill" style="width:' + x.suspicion + '%;background:' +
+      barColor(x.suspicion, true) + '"></div></div></div>' +
+      (x.exposed ? '<span class="badge">secret out</span>' : '');
+    g.appendChild(d);
+  });
+
+  const a = $('actions');
+  a.innerHTML = '';
+  $('targets').classList.remove('open');
+  const canAct = state.phase === 'player' && !busy;
+  state.actions.filter(x => x.id !== 'say').forEach(x => {
+    const b = document.createElement('button');
+    b.textContent = x.label;
+    b.disabled = !canAct;
+    b.onclick = () => x.id === 'smooth' ? showTargets() : act(x.id);
+    a.appendChild(b);
+  });
+  $('sayinput').disabled = $('saybtn').disabled = !canAct;
+}
+
+function showTargets() {
+  const t = $('targets');
+  t.innerHTML = '';
+  state.targets.forEach(x => {
+    const b = document.createElement('button');
+    b.textContent = 'Take ' + x.name + ' aside';
+    b.onclick = () => act('smooth', x.id);
+    t.appendChild(b);
+  });
+  t.classList.add('open');
+}
+
+async function api(path, body) {
+  const opts = body ? { method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body) } : {};
+  const r = await fetch(path + '?since=' + since, opts);
+  const data = await r.json();
+  data.events.forEach(renderEvent);
+  since = data.next;
+  state = data.state;
+  renderState();
+}
+
+let typingEl = null;
+function showTyping() {
+  hideTyping();
+  if (state.phase === 'npc' && state.next_speaker)
+    typingEl = el('typing', esc(state.next_speaker) +
+                  ' is choosing their words<span class="dots"></span>');
+}
+function hideTyping() {
+  if (typingEl) { typingEl.remove(); typingEl = null; }
+}
+
+async function pump() {
+  while (state && state.phase === 'npc') {
+    showTyping();
+    try { await api('/api/step', {}); }
+    catch (err) { hideTyping(); return; }
+    hideTyping();
+  }
+}
+
+async function act(id, target) {
+  if (!state || state.phase !== 'player' || busy) return;
+  const body = { action: id, target: target || null };
+  if (id === 'say') {
+    body.line = $('sayinput').value.trim();
+    if (!body.line) return;
+    $('sayinput').value = '';
+  }
+  busy = true; renderState();
+  try { await api('/api/action', body); } finally { busy = false; }
+  renderState();
+  pump();
+}
+
+$('saybtn').onclick = () => act('say');
+$('sayinput').addEventListener('keydown', e => { if (e.key === 'Enter') act('say'); });
+$('newbtn').onclick = async () => {
+  feed.innerHTML = ''; since = 0;
+  await api('/api/new', {});
+  pump();
+};
+
+(async function boot() {
+  await api('/api/state');
+  pump();  // in case the page reloaded mid-scene
+})();
+</script>
+</body>
+</html>
