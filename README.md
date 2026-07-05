@@ -51,20 +51,28 @@ hand-written canned lines and keeps running.
 - [llm.py](llm.py) — thin Ollama client. One call per character turn,
   JSON-constrained; any failure returns None and the engine uses canned
   lines.
-- [game.py](game.py) — the loop: complication → player turn → each NPC
-  turn (persona card + scene transcript + menu → `{action, line}`).
+- [game.py](game.py) — the loop: complication → a guest corners Margaret
+  with a direct question → you type her answer → the guest reacts and
+  privately judges it (satisfied / unconvinced / offended, with meter
+  consequences) → two other guests riff.
 - [web.py](web.py) + [web/index.html](web/index.html) — stdlib HTTP
   server and a single-file browser UI. NPC lines stream in one at a
   time as each model call finishes.
 
 ## Mechanics cheat sheet
 
+- **Every round a guest corners you** — the suspicious and the fraying
+  push to the front. Your typed reply is judged in character: satisfied
+  calms things down, unconvinced raises suspicion, offended is worse.
+  Serving food or hiding in the kitchen instead of answering counts as
+  a dodge, and they notice.
 - **Suspicion** (Susan, Roland): reaches 100 → your food fraud is exposed.
-  Serving courses feeds the evening meter but raises scrutiny.
-- **Composure**: guests below 40 may choose to CRACK — coming dangerously
-  close to spilling their own secret; below 20, it comes out.
-- **Complications** fire at most once each, more often as rounds pass.
-  Slipping into the kitchen suppresses the next one and hides evidence.
+  Serving courses feeds the evening meter but raises scrutiny — and if
+  you go too long *without* serving, the table gets restless.
+- **Composure**: guests below 40 may CRACK — coming dangerously close to
+  spilling their own secret; below 20, it comes out.
+- **A complication fires every round** after the first (each at most
+  once). Slipping into the kitchen suppresses the next one.
 - Exposed secrets change the scene: everyone riffs on them, and a
   disgraced critic's verdicts stop mattering.
 

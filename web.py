@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from cast import COURSES, NPC_IDS, PERSONAS, PLAYER_BRIEF
 from engine import Game
-from game import take_npc_turn
+from game import npc_address, npc_react, take_npc_turn
 from llm import LLM
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -41,8 +41,10 @@ class Session:
         self.llm = LLM(model=model, enabled=enabled)
         ok, self.llm_msg = self.llm.check()
         self.feed = [{"type": "brief", "text": PLAYER_BRIEF, "llm": self.llm_msg}]
-        self.queue = []
+        self.queue = []          # pending npc work: ("react", nid, q, reply) / ("turn", nid)
         self.complication = None
+        self.pending = None      # nid of the guest waiting on Margaret's answer
+        self.pending_q = ""      # what they asked her
         self.phase = "player"
         self.start_round()
 
@@ -50,6 +52,9 @@ class Session:
         g = self.game
         g.round += 1
         self.feed.append({"type": "round", "round": g.round, "rounds": g.rounds})
+        note = g.tick_hunger()
+        if note:
+            self.feed.append({"type": "complication", "text": note})
         comp = g.draw_complication()
         self.complication = comp
         if comp:
@@ -59,51 +64,81 @@ class Session:
         if g.check_over():
             self.finish()
         else:
-            self.phase = "player"
+            self.phase = "address"  # next step: a guest corners Margaret
 
     def finish(self):
         self.phase = "over"
         self.feed.append({"type": "ending", "text": self.game.ending_text()})
+
+    def side_queue(self, exclude, count=2):
+        order = [n for n in NPC_IDS if n != exclude]
+        self.game.rng.shuffle(order)
+        return [("turn", nid) for nid in order[:count]]
 
     def player_action(self, body):
         if self.phase != "player":
             return
         g = self.game
         act = body.get("action")
-        target = body.get("target")
         line = (body.get("line") or "").strip()
-        if act not in {a for a, _ in g.player_actions()}:
-            return
-        if act == "smooth" and target not in NPC_IDS:
-            return
-        if act == "say" and not line:
+        valid = {a for a, _ in g.player_actions()} | {"say"}
+        if act not in valid or (act == "say" and not line):
             return
         g.last_player_line = ""
-        before = len(g.transcript)
-        notes = g.apply_player_action(act, target=target, line=line)
         if act == "say":
+            g.apply_player_action("say", line=line)
             self.feed.append({"type": "player_line", "text": line})
-        elif len(g.transcript) > before:
-            self.feed.append({"type": "narration",
-                              "text": g.transcript[-1].lstrip("* ")})
-        for n in notes:
-            self.feed.append({"type": "reveal", "text": n})
+            self.queue = ([("react", self.pending, self.pending_q, line)]
+                          if self.pending else []) + self.side_queue(self.pending)
+        else:
+            before = len(g.transcript)
+            notes = g.apply_player_action(act)
+            if len(g.transcript) > before:
+                self.feed.append({"type": "narration",
+                                  "text": g.transcript[-1].lstrip("* ")})
+            for n in notes:
+                self.feed.append({"type": "reveal", "text": n})
+            if self.pending:  # answering a direct question with an activity
+                self.feed.append({"type": "narration",
+                                  "text": "%s watches Margaret not answer the "
+                                          "question." % PERSONAS[self.pending]["name"]})
+                for n in g.apply_dodge(self.pending):
+                    self.feed.append({"type": "reveal", "text": n})
+            self.queue = self.side_queue(self.pending)
+        self.pending = None
+        self.pending_q = ""
         if g.check_over():
             self.finish()
             return
-        self.queue = list(NPC_IDS)
-        g.rng.shuffle(self.queue)
         self.phase = "npc"
 
     def step(self):
+        g = self.game
+        if self.phase == "address":
+            nid = g.pick_interrogator()
+            line = npc_address(g, self.llm, nid)
+            self.feed.append({"type": "line", "who": nid,
+                              "name": PERSONAS[nid]["name"],
+                              "tag": "ask", "to": "margaret", "text": line})
+            self.pending = nid
+            self.pending_q = line
+            self.phase = "player"
+            return
         if self.phase != "npc" or not self.queue:
             return
-        g = self.game
-        nid = self.queue.pop(0)
-        option, line, notes = take_npc_turn(g, self.llm, nid, self.complication)
-        self.feed.append({"type": "line", "who": nid,
-                          "name": PERSONAS[nid]["name"],
-                          "tag": option["id"].lower(), "text": line})
+        item = self.queue.pop(0)
+        if item[0] == "react":
+            _, nid, q, reply = item
+            line, verdict, notes = npc_react(g, self.llm, nid, q, reply)
+            self.feed.append({"type": "line", "who": nid,
+                              "name": PERSONAS[nid]["name"],
+                              "tag": verdict, "text": line})
+        else:
+            nid = item[1]
+            option, line, notes = take_npc_turn(g, self.llm, nid, self.complication)
+            self.feed.append({"type": "line", "who": nid,
+                              "name": PERSONAS[nid]["name"],
+                              "tag": option["id"].lower(), "text": line})
         for n in notes:
             self.feed.append({"type": "reveal", "text": n})
         if g.check_over():
@@ -116,8 +151,9 @@ class Session:
 
     def payload(self, since):
         g = self.game
-        next_speaker = (PERSONAS[self.queue[0]]["name"]
-                        if self.phase == "npc" and self.queue else None)
+        next_speaker = None
+        if self.phase == "npc" and self.queue:
+            next_speaker = PERSONAS[self.queue[0][1]]["name"]
         state = {
             "phase": self.phase,
             "round": g.round, "rounds": g.rounds,
@@ -125,9 +161,10 @@ class Session:
             "course": g.course, "courses_total": len(COURSES),
             "llm": self.llm_msg,
             "next_speaker": next_speaker,
+            "waiting_for": (PERSONAS[self.pending]["name"]
+                            if self.pending and self.phase == "player" else None),
             "actions": ([{"id": a, "label": l} for a, l in g.player_actions()]
                         if self.phase == "player" else []),
-            "targets": [{"id": n, "name": PERSONAS[n]["name"]} for n in NPC_IDS],
             "guests": [{
                 "id": n,
                 "name": PERSONAS[n]["name"],

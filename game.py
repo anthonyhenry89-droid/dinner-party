@@ -1,19 +1,24 @@
 """THE DINNER PARTY -- a six-character comedy engine with a local LLM cast.
 
+The loop: every round the night escalates (complications, restless guests),
+one guest corners Margaret with a direct question, and YOU type her answer.
+The guest reacts in character and privately judges the reply.
+
 Usage:
-  python3 game.py                 play (needs Ollama running)
+  python3 game.py                 play in the terminal (needs Ollama)
   python3 game.py --demo          watch an autopiloted episode
-  python3 game.py --no-llm        run with canned dialogue (no Ollama)
+  python3 game.py --no-llm        canned dialogue (no Ollama)
   python3 game.py --rounds 6      shorter episode
   python3 game.py --seed 42       reproducible complications
 """
 
 import argparse
-import sys
 
 from cast import COURSES, NPC_IDS, PERSONAS, PLAYER_BRIEF, SCENARIO_TITLE
 from engine import Game
 from llm import LLM
+
+VERDICTS = ("satisfied", "unconvinced", "offended")
 
 
 def mood_word(evening):
@@ -34,8 +39,7 @@ def persona_system(nid, game):
                        "Play the fallout. Deflect, spin, or lean in." % secret["desc"])
     else:
         secret_rule = ("YOUR SECRET (guard it; let it warp your behavior, but "
-                       "never state it outright unless your chosen action is "
-                       "CRACK): %s" % secret["desc"])
+                       "never state it outright): %s" % secret["desc"])
     return (
         "You are playing %s, %s, a character in an improvised comedy scene "
         "at a tense suburban dinner party hosted by Margaret.\n"
@@ -45,14 +49,12 @@ def persona_system(nid, game):
         "words, one short punchy line. No flowery, poetic, or old-fashioned "
         "phrasing unless YOUR VOICE specifically calls for it.\n"
         "%s\n"
-        "You will get the scene so far and a menu of actions. Reply with ONLY "
-        "valid JSON, nothing else:\n"
-        '{"action": "<ACTION_ID from the menu>", "line": "<one spoken line, '
-        'max 25 words, in character, aiming for funny>"}'
+        "Always reply with ONLY valid JSON in exactly the format the task asks "
+        "for -- no other text."
         % (p["name"], p["tag"], p["want"], p["voice"], secret_rule))
 
 
-def scene_prompt(nid, game, menu):
+def scene_summary(game):
     lines = ["ROUND %d of %d. The evening feels %s."
              % (game.round, game.rounds, mood_word(game.evening))]
     if game.course == 0:
@@ -65,6 +67,11 @@ def scene_prompt(nid, game, menu):
     if recent:
         lines.append("THE SCENE SO FAR (most recent last):")
         lines += recent
+    return lines
+
+
+def menu_prompt(nid, game, menu):
+    lines = scene_summary(game)
     if game.last_player_line:
         lines.append('Margaret (the host) just said: "%s"' % game.last_player_line)
     lines.append("YOUR ACTION MENU:")
@@ -74,24 +81,51 @@ def scene_prompt(nid, game, menu):
     if prev:
         lines.append("Your previous action was %s -- prefer a different "
                      "one this time." % prev)
-    lines.append("Pick exactly one action id from the menu. Keep your spoken "
-                 "line UNDER 25 WORDS -- one punchy sentence beats a speech.")
+    lines.append('Pick exactly one action id. Keep your spoken line UNDER '
+                 '25 WORDS. Reply with ONLY JSON: '
+                 '{"action": "<ACTION_ID>", "line": "<what you say aloud>"}')
     return "\n".join(lines)
 
 
-# -- one round ---------------------------------------------------------------
+def address_prompt(nid, game):
+    lines = scene_summary(game)
+    lines.append("It's your moment. Turn to MARGARET, the host, and say ONE "
+                 "line directly TO HER -- a question, a demand, or a pointed "
+                 "remark she has to answer. Push YOUR WANT.")
+    if nid in ("susan", "roland") and game.npcs[nid]["suspicion"] >= 40:
+        lines.append("You are increasingly sure something is off about this "
+                     "dinner. Press her about the food.")
+    if game.npcs[nid]["composure"] < 40:
+        lines.append("You are rattled tonight. Let it show.")
+    lines.append('UNDER 25 WORDS, in character, aiming for funny. Reply with '
+                 'ONLY JSON: {"line": "<what you say to Margaret>"}')
+    return "\n".join(lines)
+
+
+def react_prompt(nid, game, question, reply):
+    lines = scene_summary(game)
+    lines.append('You just said to Margaret: "%s"' % question)
+    lines.append('Margaret answered you: "%s"' % reply)
+    lines.append("React to her answer with ONE spoken line (under 25 words, "
+                 "in character), then privately judge the answer:")
+    lines.append('- "satisfied": she charmed you, flattered you, or gave you '
+                 'what you wanted')
+    lines.append('- "unconvinced": evasive, weird, or a non-answer')
+    lines.append('- "offended": she insulted you or made things worse')
+    lines.append('Reply with ONLY JSON: {"line": "<your reaction>", '
+                 '"verdict": "satisfied" | "unconvinced" | "offended"}')
+    return "\n".join(lines)
+
+
+# -- character turns ---------------------------------------------------------
 
 def take_npc_turn(game, llm, nid, complication):
-    """One character's turn: build menu, ask the LLM, resolve.
-
-    Returns (chosen option, spoken line, list of reveal narrations).
-    Shared by the CLI loop and the web server.
-    """
+    """One menu-based side turn. Returns (option, line, reveal notes)."""
     p = PERSONAS[nid]
     menu = game.npc_menu(nid, complication)
     by_id = {o["id"]: o for o in menu}
     reply = llm.npc_turn(persona_system(nid, game),
-                         scene_prompt(nid, game, menu),
+                         menu_prompt(nid, game, menu),
                          set(by_id))
     if reply is None:  # canned fallback keeps the show running
         aid = game.rng.choice([o["id"] for o in menu])
@@ -102,78 +136,93 @@ def take_npc_turn(game, llm, nid, complication):
     return option, reply["line"], notes
 
 
-def npc_round(game, llm, complication):
-    order = list(NPC_IDS)
+def npc_address(game, llm, nid):
+    """A guest corners Margaret. Returns the line they say to her."""
+    p = PERSONAS[nid]
+    reply = llm.chat_json(persona_system(nid, game), address_prompt(nid, game))
+    line = ""
+    if reply:
+        line = LLM.clean_line(reply.get("line", ""))
+    if not line:
+        line = game.rng.choice(p["canned"]["WANT"])
+    game.log('%s (to Margaret): "%s"' % (p["name"], line))
+    return line
+
+
+def npc_react(game, llm, nid, question, margaret_reply):
+    """The interrogator reacts to Margaret's typed answer and judges it.
+
+    Returns (line, verdict, reveal notes).
+    """
+    p = PERSONAS[nid]
+    reply = llm.chat_json(persona_system(nid, game),
+                          react_prompt(nid, game, question, margaret_reply))
+    line, verdict = "", ""
+    if reply:
+        line = LLM.clean_line(reply.get("line", ""))
+        verdict = str(reply.get("verdict", "")).strip().lower()
+    if verdict not in VERDICTS:
+        verdict = game.rng.choice(("unconvinced", "unconvinced", "satisfied"))
+    if not line:
+        line = game.rng.choice(p["canned"]["SAFE"])
+    notes = game.apply_reaction(nid, verdict)
+    game.log('%s (%s): "%s"' % (p["name"], verdict, line))
+    return line, verdict, notes
+
+
+def side_turns(game, llm, complication, exclude, count=2):
+    """A couple of other guests keep the table alive. Yields printables."""
+    order = [n for n in NPC_IDS if n != exclude]
     game.rng.shuffle(order)
-    for nid in order:
+    for nid in order[:count]:
         if game.over:
-            break
+            return
         option, line, notes = take_npc_turn(game, llm, nid, complication)
-        print('  %s %s: "%s"' % (stage_note(option), PERSONAS[nid]["name"], line))
-        for n in notes:
-            print("\n  !! %s\n" % n)
+        yield nid, option, line, notes
         game.check_over()
 
 
-def stage_note(option):
-    return {"SAFE": "   ", "WANT": "[>]", "JAB": "[x]",
-            "CRACK": "[!]", "REACT": "[~]"}.get(option["id"], "   ")
+# -- CLI ----------------------------------------------------------------------
+
+DEMO_REPLIES = [
+    "Everything tonight is from a tiny farm upstate. Very exclusive. You wouldn't have heard of it.",
+    "A hostess never reveals her methods, sweetie.",
+    "Barry, tell everyone about the yacht. People love the yacht.",
+    "More wine? I find questions go down so much easier with wine.",
+    "What a fun question. I'm going to cherish it instead of answering it.",
+    "You know what this conversation needs? Candles. More candles.",
+]
 
 
-# -- player turn ---------------------------------------------------------------
+def player_reply(game, autopilot, nid):
+    """Get Margaret's response to being cornered.
 
-def player_turn(game, autopilot):
+    Returns ("say", text) or (action_id, None) for a physical dodge.
+    """
     acts = game.player_actions()
     if autopilot:
-        act, target, line = autopilot_choice(game)
-    else:
-        print("\nYour move, Margaret:")
-        for i, (_, label) in enumerate(acts, 1):
-            print("  %d. %s" % (i, label))
-        act = acts[ask_int(len(acts)) - 1][0]
-        target, line = None, None
-        if act == "smooth":
-            print("Who needs handling?")
-            for i, nid in enumerate(NPC_IDS, 1):
-                print("  %d. %s" % (i, PERSONAS[nid]["name"]))
-            target = NPC_IDS[ask_int(len(NPC_IDS)) - 1]
-        elif act == "say":
-            line = input('Margaret says: "').strip().rstrip('"')
-    game.last_player_line = ""  # a fresh action supersedes last round's line
-    before = len(game.transcript)
-    notes = game.apply_player_action(act, target=target, line=line)
-    if len(game.transcript) > before:
-        print("  " + game.transcript[-1].lstrip("* "))
+        if game.course < len(COURSES) and game.round % 2 == 0:
+            return "serve", None
+        return "say", DEMO_REPLIES[game.round % len(DEMO_REPLIES)]
+    name = PERSONAS[nid]["name"]
+    print("\n%s is waiting for your answer. Type your reply, or dodge with:" % name)
+    for aid, label in acts:
+        print("  /%s -- %s" % (aid, label))
+    while True:
+        raw = input("Margaret: ").strip()
+        if raw.startswith("/"):
+            aid = raw[1:].split()[0].lower() if len(raw) > 1 else ""
+            if aid in {a for a, _ in acts}:
+                return aid, None
+            print("Commands: " + ", ".join("/" + a for a, _ in acts))
+        elif raw:
+            return "say", raw.rstrip('"')
+
+
+def print_notes(notes):
     for n in notes:
         print("\n  !! %s\n" % n)
 
-
-def ask_int(n):
-    while True:
-        raw = input("> ").strip()
-        if raw.isdigit() and 1 <= int(raw) <= n:
-            return int(raw)
-        print("Pick 1-%d." % n)
-
-
-def autopilot_choice(game):
-    """Demo-mode Margaret: plays sensibly enough to exercise everything."""
-    hot = max(("susan", "roland"), key=lambda n: game.npcs[n]["suspicion"])
-    if game.npcs[hot]["suspicion"] >= 60:
-        return "smooth", hot, None
-    if game.round == 2:
-        return "say", None, "So! Has everyone heard about the new roundabout?"
-    if game.round == 5:
-        return "say", None, "Barry, why don't you tell everyone about your yacht?"
-    if game.course < len(COURSES) and game.round % 2 == 0:
-        return "serve", None, None
-    fraying = [n for n in NPC_IDS if game.npcs[n]["composure"] < 25]
-    if fraying:
-        return "smooth", fraying[0], None
-    return "room", None, None
-
-
-# -- main ---------------------------------------------------------------------
 
 def main():
     ap = argparse.ArgumentParser(description=SCENARIO_TITLE)
@@ -206,16 +255,38 @@ def main():
                 print(line)
             print("-" * 62)
 
+            note = game.tick_hunger()
+            if note:
+                print("\n  ** %s **" % note)
             comp = game.draw_complication()
             if comp:
                 print("\n  ** %s **\n" % comp["text"])
-                for n in game.apply_effects(comp["effects"]):
-                    print("\n  !! %s\n" % n)
+                print_notes(game.apply_effects(comp["effects"]))
+            if game.check_over():
+                break
+
+            nid = game.pick_interrogator()
+            q = npc_address(game, llm, nid)
+            print('\n  %s (to you): "%s"' % (PERSONAS[nid]["name"], q))
+
+            act, text = player_reply(game, args.demo, nid)
+            if act == "say":
+                game.apply_player_action("say", line=text)
+                if args.demo:
+                    print('  Margaret: "%s"' % text)
+                rline, verdict, notes = npc_react(game, llm, nid, q, text)
+                print('  %s (%s): "%s"' % (PERSONAS[nid]["name"], verdict, rline))
+                print_notes(notes)
+            else:
+                print_notes(game.apply_player_action(act))
+                print("  " + game.transcript[-1].lstrip("* "))
+                print_notes(game.apply_dodge(nid))
+                print("  (%s notices the dodge.)" % PERSONAS[nid]["name"])
 
             if not game.check_over():
-                player_turn(game, autopilot=args.demo)
-            if not game.check_over():
-                npc_round(game, llm, comp)
+                for snid, option, line, notes in side_turns(game, llm, comp, nid):
+                    print('  %s: "%s"' % (PERSONAS[snid]["name"], line))
+                    print_notes(notes)
             game.check_over(end_of_round=True)
     except (KeyboardInterrupt, EOFError):
         print("\n\nMargaret feigns a gas leak. Everyone goes home.")

@@ -41,8 +41,8 @@ class LLM:
                            "Try: ollama pull llama3")
         return True, "Ollama ready: %s" % self.model
 
-    def npc_turn(self, system, user, valid_actions):
-        """One character turn. Returns dict with action+line, or None."""
+    def chat_json(self, system, user):
+        """One JSON-constrained model call. Returns a dict, or None."""
         if not self.enabled:
             return None
         payload = json.dumps({
@@ -65,14 +65,13 @@ class LLM:
             if self.failures >= 3:
                 self.enabled = False  # stop hammering a dead server
             return None
-        action = str(reply.get("action", "")).strip().upper()
-        line = str(reply.get("line", "")).strip()
-        if action not in valid_actions or not line:
-            return None
-        # One spoken line only; small models sometimes monologue.
-        line = " ".join(line.split())
+        return reply if isinstance(reply, dict) else None
+
+    @staticmethod
+    def clean_line(line):
+        """One spoken line only; small models sometimes monologue."""
+        line = " ".join(str(line).split())
         if len(line) > 200:
-            # Trim at the last sentence boundary rather than mid-word.
             cut = line[:200]
             for stop in (". ", "! ", "? "):
                 idx = cut.rfind(stop)
@@ -82,4 +81,15 @@ class LLM:
             else:
                 cut = cut[:cut.rfind(" ")] + "..."
             line = cut
-        return {"action": action, "line": line}
+        return line
+
+    def npc_turn(self, system, user, valid_actions):
+        """One menu-based character turn. Returns dict with action+line, or None."""
+        reply = self.chat_json(system, user)
+        if reply is None:
+            return None
+        action = str(reply.get("action", "")).strip().upper()
+        line = str(reply.get("line", "")).strip()
+        if action not in valid_actions or not line:
+            return None
+        return {"action": action, "line": self.clean_line(line)}

@@ -14,6 +14,15 @@ def clamp(v, lo=0, hi=100):
     return max(lo, min(hi, v))
 
 
+# How an interrogated guest's private judgment of Margaret's reply lands.
+REACTION_EFFECTS = {
+    "satisfied":   {"evening": 4,  "suspicion": {"self": -12}, "composure": {"self": 8}},
+    "unconvinced": {"evening": -2, "suspicion": {"self": 8},   "composure": {"self": -3}},
+    "offended":    {"evening": -6, "suspicion": {"self": 12},  "composure": {"self": -10}},
+}
+DODGE_EFFECTS = {"evening": -2, "suspicion": {"self": 8}, "composure": {"self": -6}}
+
+
 class Game:
     def __init__(self, rounds=10, seed=None):
         self.rng = random.Random(seed)
@@ -26,6 +35,8 @@ class Game:
         self.transcript = []       # rolling scene log fed to the LLM
         self.last_player_line = "" # Margaret's most recent free-text line
         self.last_action = {}      # nid -> last chosen action id (variety nudge)
+        self.last_interrogator = None
+        self.rounds_since_course = 0
 
         self.npcs = {}
         for nid in NPC_IDS:
@@ -88,18 +99,60 @@ class Game:
     # -- director -----------------------------------------------------------
 
     def draw_complication(self):
-        """Rising chance per round; Margaret's kitchen trips can skip one."""
+        """One complication every round after the first; kitchen trips can
+        suppress the next one. The night is not allowed to idle."""
+        if self.round < 2 or not self.deck:
+            return None
         if self.skip_next_complication:
             self.skip_next_complication = False
-            return None
-        if not self.deck:
-            return None
-        chance = 0.30 + 0.05 * self.round
-        if self.rng.random() > chance:
             return None
         comp = self.deck.pop()
         self.log("* " + comp["text"])
         return comp
+
+    def tick_hunger(self):
+        """Guests get restless if courses stop coming. Call once per round."""
+        self.rounds_since_course += 1
+        if self.course >= len(COURSES) or self.rounds_since_course < 3:
+            return None
+        self.apply_effects({"evening": -6,
+                            "suspicion": {"susan": 6, "roland": 6}})
+        note = ("The guests are eyeing the kitchen door. There is a growing "
+                "sense that food was promised.")
+        self.log("* " + note)
+        return note
+
+    def pick_interrogator(self):
+        """Choose who corners Margaret this round: the suspicious and the
+        fraying push to the front; nobody goes twice in a row."""
+        weights = []
+        for nid in NPC_IDS:
+            w = 1.0
+            if nid in ("susan", "roland"):
+                w += self.npcs[nid]["suspicion"] / 25.0
+            w += max(0, 70 - self.npcs[nid]["composure"]) / 30.0
+            if nid == self.last_interrogator:
+                w = 0.15
+            weights.append(w)
+        r = self.rng.random() * sum(weights)
+        for nid, w in zip(NPC_IDS, weights):
+            r -= w
+            if r <= 0:
+                self.last_interrogator = nid
+                return nid
+        self.last_interrogator = NPC_IDS[-1]
+        return self.last_interrogator
+
+    def apply_reaction(self, nid, verdict):
+        """Resolve the interrogator's private judgment of Margaret's reply."""
+        eff = REACTION_EFFECTS.get(verdict, REACTION_EFFECTS["unconvinced"])
+        return self.apply_effects(eff, actor=nid)
+
+    def apply_dodge(self, nid):
+        """Margaret answered a direct question with an activity. Noted."""
+        name = PERSONAS[nid]["name"]
+        self.log("* %s watches Margaret not answer the question." % name)
+        return self.apply_effects(DODGE_EFFECTS, actor=nid)
 
     # -- NPC turns ----------------------------------------------------------
 
@@ -153,46 +206,29 @@ class Game:
     # -- player turns ---------------------------------------------------------
 
     def player_actions(self):
-        """Margaret's menu. Returns list of (id, label)."""
-        acts = [
-            ("room", "Work the room (soothe the whole table)"),
-        ]
+        """Margaret's physical options. Talking is typed, not picked."""
+        acts = []
         if self.course < len(COURSES):
             acts.append(("serve", "Serve the next course -- %s" % COURSES[self.course]))
-        acts.append(("smooth", "Smooth someone over (pick a guest)"))
         acts.append(("kitchen", "Slip into the kitchen and hide evidence"))
-        acts.append(("toast", "Raise a toast to the whole table"))
-        acts.append(("say", "Say something (free line -- the guests will react)"))
         return acts
 
     def apply_player_action(self, act, target=None, line=None):
         """Resolve Margaret's action. Returns narration strings."""
         notes = []
-        if act == "room":
-            notes += self.apply_effects({"evening": 6, "composure": {"all": 3}})
-            self.log("* Margaret works the room, refilling glasses and morale.")
-        elif act == "serve":
+        if act == "serve":
             dish = COURSES[self.course]
             self.course += 1
+            self.rounds_since_course = 0
             self.log("* Margaret serves %s." % dish)
             notes += self.apply_effects(
                 {"evening": 5, "suspicion": {"susan": 8, "roland": 8}})
-        elif act == "smooth":
-            name = PERSONAS[target]["name"]
-            self.log("* Margaret takes %s aside for a quiet word." % name)
-            notes += self.apply_effects(
-                {"composure": {target: 12}, "suspicion": {target: -12}})
         elif act == "kitchen":
             self.skip_next_complication = True
             self.log("* Margaret vanishes into the kitchen. Bags rustle. A "
                      "lid clicks shut somewhere.")
             notes += self.apply_effects(
                 {"evening": -2, "suspicion": {"susan": -8, "roland": -8}})
-        elif act == "toast":
-            self.log("* Margaret raises a toast to friendship, to the "
-                     "neighborhood, to nights like this.")
-            notes += self.apply_effects(
-                {"evening": 8, "composure": {"barry": -5}})
         elif act == "say":
             self.last_player_line = line or ""
             if line:

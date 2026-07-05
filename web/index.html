@@ -38,7 +38,7 @@
   #stage { position: relative; width: 100%; max-width: 840px; margin: 0 auto; }
   #scene { display: block; width: 100%; image-rendering: pixelated; }
   #caption {
-    position: absolute; left: 50%; top: 4%; transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%);
     max-width: 86%; background: rgba(15,10,8,.88); border: 1px solid var(--amber);
     color: var(--amber); font-style: italic; font-size: 14px; text-align: center;
     padding: 6px 14px; border-radius: 6px; display: none; z-index: 3;
@@ -58,19 +58,21 @@
     bottom: -12px; margin-left: -6px;
     border: 6px solid transparent; border-top-color: #221a15;
   }
-  #typinglbl { position: absolute; right: 2%; bottom: 3%; color: #fdf6e3;
+  #typinglbl { position: absolute; right: 2%; top: 3%; color: #fdf6e3;
     font-size: 11px; font-style: italic; background: rgba(15,10,8,.7);
     padding: 3px 8px; border-radius: 4px; display: none; z-index: 3; }
   #typinglbl .dots::after { content: ''; animation: dots 1.2s steps(4) infinite; }
   @keyframes dots { 0%{content:''} 25%{content:'.'} 50%{content:'..'} 75%{content:'...'} }
 
   /* script log below the stage */
-  #log { flex: 1; overflow-y: auto; padding: 8px 20px; font-size: 12px;
-         color: var(--dim); border-top: 1px solid var(--edge); scroll-behavior: smooth; }
-  #log .who { color: var(--gold); }
-  #log .sys { font-style: italic; }
+  #log { flex: 1; overflow-y: auto; padding: 10px 20px; font-size: 13.5px;
+         color: var(--ink); border-top: 1px solid var(--edge);
+         scroll-behavior: smooth; line-height: 1.5; }
+  #log .who { font-weight: bold; }
+  #log .tg { color: var(--dim); font-size: 11px; font-style: italic; }
+  #log .sys { font-style: italic; color: var(--dim); }
   #log .rev { color: var(--red); }
-  #log div { margin-bottom: 3px; }
+  #log div { margin-bottom: 5px; }
   #log .ending { color: var(--ink); white-space: pre-line; border: 1px solid var(--gold);
                  border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 13px; }
 
@@ -90,9 +92,7 @@
            background: var(--red); border-radius: 4px; padding: 1px 5px; margin-top: 4px; }
 
   footer { border-top: 1px solid var(--edge); background: var(--panel); padding: 10px 20px; }
-  #actions, #targets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
-  #targets { display: none; }
-  #targets.open { display: flex; }
+  #actions { display: flex; flex-wrap: wrap; gap: 7px; }
   button {
     background: var(--panel2); color: var(--ink); border: 1px solid var(--edge);
     border-radius: 8px; padding: 7px 12px; font-family: inherit; font-size: 12.5px;
@@ -140,12 +140,11 @@
   <aside id="guests"></aside>
 </main>
 <footer>
-  <div id="targets"></div>
-  <div id="actions"></div>
   <div id="sayrow">
-    <input id="sayinput" maxlength="140" placeholder="Say something to the table... (they will react)">
+    <input id="sayinput" maxlength="140" placeholder="Say something to the table...">
     <button id="saybtn" class="primary">Say it</button>
   </div>
+  <div id="actions" style="margin-top:7px"></div>
   <div id="llmnote"></div>
 </footer>
 <script>
@@ -263,27 +262,34 @@ function showBubble(id, name, text) {
   b.style.display = 'block';
 }
 function hideBubble() { $('bubble').style.display = 'none'; }
-let captionTimer = null;
 function showCaption(text, isReveal) {
+  // Stays visible until the next caption replaces it.
   const cp = $('caption');
   cp.textContent = text;
   cp.className = isReveal ? 'reveal' : '';
   cp.style.display = 'block';
-  clearTimeout(captionTimer);
-  captionTimer = setTimeout(() => { cp.style.display = 'none'; }, 6000);
 }
 function showTyping(name) {
-  $('typinglbl').querySelector('.tname').textContent = name + ' is thinking';
+  const label = name.indexOf(' ') > -1 && name.indexOf('you') > -1
+    ? name : name + ' is thinking';
+  $('typinglbl').querySelector('.tname').textContent = label;
   $('typinglbl').style.display = 'block';
 }
 function hideTyping() { $('typinglbl').style.display = 'none'; }
 
 /* --------------- script log --------------- */
+const COLORS = { margaret: '#8fae72', roland: '#cfc7b8', barry: '#d4a94e',
+                 dee: '#e7a0bb', victor: '#8fb0d0', susan: '#9fc286' };
 function logLine(cls, html) {
   const d = document.createElement('div');
   d.className = cls; d.innerHTML = html;
   const log = $('log');
   log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+function speech(who, name, text, note) {
+  logLine('', '<span class="who" style="color:' + (COLORS[who] || 'var(--gold)') +
+    '">' + esc(name) + ':</span> ' + (note ? '<span class="tg">' + esc(note) +
+    '</span> ' : '') + '"' + esc(text) + '"');
 }
 
 /* --------------- event presentation --------------- */
@@ -307,12 +313,15 @@ async function presentEvents(events) {
       await sleep(2600);
     } else if (e.type === 'player_line') {
       showBubble('margaret', 'Margaret', e.text);
-      logLine('', '<span class="who">Margaret:</span> "' + esc(e.text) + '"');
+      speech('margaret', 'Margaret', e.text);
       await sleep(1400);
     } else if (e.type === 'line') {
-      showBubble(e.who, e.name, e.text);
-      logLine('', '<span class="who">' + esc(e.name) + ':</span> "' + esc(e.text) + '"');
-      await sleep(1600);
+      const toYou = e.to === 'margaret';
+      const isVerdict = ['satisfied', 'unconvinced', 'offended'].includes(e.tag);
+      showBubble(e.who, toYou ? e.name + ' (to you)' : e.name, e.text);
+      speech(e.who, e.name, e.text,
+             toYou ? '(to you)' : (isVerdict ? '(' + e.tag + ')' : ''));
+      await sleep(toYou ? 1000 : 1600);
     } else if (e.type === 'ending') {
       hideBubble();
       logLine('ending', esc(e.text));
@@ -360,28 +369,21 @@ function renderState() {
 
   const a = $('actions');
   a.innerHTML = '';
-  $('targets').classList.remove('open');
   const canAct = state.phase === 'player' && !busy;
-  state.actions.filter(x => x.id !== 'say').forEach(x => {
+  state.actions.forEach(x => {
     const b = document.createElement('button');
-    b.textContent = x.label;
+    b.textContent = x.label + (state.waiting_for ? ' (dodges the question)' : '');
     b.disabled = !canAct;
-    b.onclick = () => x.id === 'smooth' ? showTargets() : act(x.id);
+    b.onclick = () => act(x.id);
     a.appendChild(b);
   });
-  $('sayinput').disabled = $('saybtn').disabled = !canAct;
-}
-
-function showTargets() {
-  const t = $('targets');
-  t.innerHTML = '';
-  state.targets.forEach(x => {
-    const b = document.createElement('button');
-    b.textContent = 'Take ' + x.name + ' aside';
-    b.onclick = () => act('smooth', x.id);
-    t.appendChild(b);
-  });
-  t.classList.add('open');
+  const inp = $('sayinput');
+  inp.disabled = $('saybtn').disabled = !canAct;
+  inp.placeholder = state.waiting_for
+    ? state.waiting_for + ' is waiting for your answer...'
+    : 'Say something to the table...';
+  inp.style.borderColor = state.waiting_for && canAct ? 'var(--gold)' : '';
+  if (state.waiting_for && canAct) inp.focus();
 }
 
 async function api(path, body) {
@@ -397,17 +399,18 @@ async function api(path, body) {
 }
 
 async function pump() {
-  while (state && state.phase === 'npc') {
-    if (state.next_speaker) showTyping(state.next_speaker);
+  while (state && (state.phase === 'npc' || state.phase === 'address')) {
+    if (state.phase === 'address') showTyping('Someone turns to you');
+    else if (state.next_speaker) showTyping(state.next_speaker);
     try { await api('/api/step', {}); }
     catch (err) { hideTyping(); return; }
     hideTyping();
   }
 }
 
-async function act(id, target) {
+async function act(id) {
   if (!state || state.phase !== 'player' || busy) return;
-  const body = { action: id, target: target || null };
+  const body = { action: id };
   if (id === 'say') {
     body.line = $('sayinput').value.trim();
     if (!body.line) return;
