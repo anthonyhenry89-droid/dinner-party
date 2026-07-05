@@ -80,8 +80,9 @@ PERSONAS = {
         "tag": "retired restaurant critic, 71",
         "want": ("To still matter. He needs everyone to wait for his verdict on "
                  "each course as if newspapers still exist."),
-        "voice": ("Florid print-review prose, spoken aloud. Refers to himself as "
-                  "'this critic'. Rates things that are not food."),
+        "voice": ("Pretentious critic-speak -- he reviews everything like a "
+                  "five-star restaurant, but in plain modern words. Calls "
+                  "himself 'this critic'. Rates things that are not food."),
         "secret": "palate",
         "start_suspicion": 15,
         "want_label": "Deliver a formal verdict on the current course, at length",
@@ -273,9 +274,10 @@ COMPLICATIONS = [
 # ---------------------------------------------------------------------------
 
 ENDINGS = {
-    "triumph": ("A TRIUMPH. Coats are fetched, cheeks are kissed, and Susan "
-                "leaves without a single photograph. The neighborhood will "
-                "speak of this night with envy it cannot explain."),
+    "triumph": ("A TRIUMPH. People linger at the door because they don't "
+                "want to leave. Susan goes home without taking a single "
+                "photo. The whole neighborhood is going to hear about "
+                "tonight, and it's going to kill her."),
     "survived": ("SURVIVED. Not a good evening, exactly, but an evening. "
                  "Everyone leaves alive and roughly as married, rich, and "
                  "employed as they arrived. In this house, that's a win."),

@@ -17,86 +17,103 @@
     height: 100vh; display: flex; flex-direction: column;
   }
   header {
-    padding: 14px 22px 10px; border-bottom: 1px solid var(--edge);
-    display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap;
+    padding: 10px 20px; border-bottom: 1px solid var(--edge);
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
   }
   header h1 {
-    font-size: 20px; letter-spacing: 4px; color: var(--gold);
+    font-size: 18px; letter-spacing: 4px; color: var(--gold);
     font-weight: normal; text-transform: uppercase;
   }
-  #roundlbl { color: var(--dim); font-size: 14px; }
-  #meter { flex: 1; min-width: 160px; max-width: 340px; align-self: center; }
+  #roundlbl { color: var(--dim); font-size: 13px; }
+  #meter { flex: 1; min-width: 150px; max-width: 300px; }
   .barwrap { background: var(--panel2); border: 1px solid var(--edge);
-             height: 14px; border-radius: 7px; overflow: hidden; }
+             height: 12px; border-radius: 6px; overflow: hidden; }
   .barwrap .fill { height: 100%; background: var(--gold); transition: width .5s, background .5s; }
-  #meterlbl { font-size: 11px; color: var(--dim); letter-spacing: 1px; text-transform: uppercase; }
+  #meterlbl { font-size: 10px; color: var(--dim); letter-spacing: 1px; text-transform: uppercase; }
+
   main { flex: 1; display: flex; overflow: hidden; }
-  #feed { flex: 1; overflow-y: auto; padding: 18px 26px; scroll-behavior: smooth; }
+  #left { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* the pixel stage */
+  #stage { position: relative; width: 100%; max-width: 840px; margin: 0 auto; }
+  #scene { display: block; width: 100%; image-rendering: pixelated; }
+  #caption {
+    position: absolute; left: 50%; top: 4%; transform: translateX(-50%);
+    max-width: 86%; background: rgba(15,10,8,.88); border: 1px solid var(--amber);
+    color: var(--amber); font-style: italic; font-size: 14px; text-align: center;
+    padding: 6px 14px; border-radius: 6px; display: none; z-index: 3;
+  }
+  #caption.reveal { border-color: var(--red); color: #f2b8ae; }
+  #bubble {
+    position: absolute; transform: translate(-50%, -100%);
+    max-width: 44%; min-width: 90px; background: #fdf6e3; color: #221a15;
+    border: 3px solid #221a15; border-radius: 4px; padding: 7px 10px 8px;
+    font-family: 'Courier New', monospace; font-size: 13px; line-height: 1.35;
+    display: none; z-index: 2; box-shadow: 3px 3px 0 rgba(0,0,0,.45);
+  }
+  #bubble .bname { font-weight: bold; font-size: 10px; letter-spacing: 1px;
+                   text-transform: uppercase; color: #8a5a22; display: block; }
+  #bubble::after {
+    content: ''; position: absolute; left: calc(50% + var(--tailshift, 0px));
+    bottom: -12px; margin-left: -6px;
+    border: 6px solid transparent; border-top-color: #221a15;
+  }
+  #typinglbl { position: absolute; right: 2%; bottom: 3%; color: #fdf6e3;
+    font-size: 11px; font-style: italic; background: rgba(15,10,8,.7);
+    padding: 3px 8px; border-radius: 4px; display: none; z-index: 3; }
+  #typinglbl .dots::after { content: ''; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0%{content:''} 25%{content:'.'} 50%{content:'..'} 75%{content:'...'} }
+
+  /* script log below the stage */
+  #log { flex: 1; overflow-y: auto; padding: 8px 20px; font-size: 12px;
+         color: var(--dim); border-top: 1px solid var(--edge); scroll-behavior: smooth; }
+  #log .who { color: var(--gold); }
+  #log .sys { font-style: italic; }
+  #log .rev { color: var(--red); }
+  #log div { margin-bottom: 3px; }
+  #log .ending { color: var(--ink); white-space: pre-line; border: 1px solid var(--gold);
+                 border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 13px; }
+
   aside {
-    width: 250px; border-left: 1px solid var(--edge); padding: 14px;
+    width: 218px; border-left: 1px solid var(--edge); padding: 10px;
     overflow-y: auto; background: var(--panel);
   }
   .guest { background: var(--panel2); border: 1px solid var(--edge);
-           border-radius: 8px; padding: 9px 11px; margin-bottom: 10px; }
-  .guest .gname { color: var(--gold); font-size: 14px; }
-  .guest .gtag { color: var(--dim); font-size: 11px; font-style: italic; margin-bottom: 6px; }
-  .mini { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
-  .mini span { font-size: 10px; color: var(--dim); width: 62px;
+           border-radius: 8px; padding: 7px 9px; margin-bottom: 8px; }
+  .guest .gname { color: var(--gold); font-size: 13px; }
+  .guest .gtag { color: var(--dim); font-size: 10px; font-style: italic; margin-bottom: 4px; }
+  .mini { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+  .mini span { font-size: 9px; color: var(--dim); width: 56px;
                text-transform: uppercase; letter-spacing: 1px; }
-  .mini .barwrap { flex: 1; height: 7px; }
-  .badge { display: inline-block; font-size: 10px; letter-spacing: 1px; color: #fff;
-           background: var(--red); border-radius: 4px; padding: 1px 6px; margin-top: 6px; }
-  /* feed items */
-  .ev { margin-bottom: 12px; max-width: 720px; animation: fade .35s; }
-  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
-  .brief { color: var(--dim); font-style: italic; white-space: pre-line;
-           border-left: 3px solid var(--gold); padding-left: 12px; }
-  .roundmark { text-align: center; color: var(--dim); letter-spacing: 5px;
-               font-size: 12px; text-transform: uppercase; margin: 20px 0 14px;
-               border-bottom: 1px solid var(--edge); padding-bottom: 8px; }
-  .comp { background: #3a2d16; border: 1px solid #6b5426; border-radius: 8px;
-          padding: 10px 14px; color: var(--amber); font-style: italic; }
-  .narr { color: var(--dim); font-style: italic; }
-  .reveal { background: #3d1f1c; border: 1px solid #7a3b34; border-radius: 8px;
-            padding: 10px 14px; color: #f2b8ae; }
-  .line .who { color: var(--gold); font-variant: small-caps; letter-spacing: 1px; }
-  .line .acttag { font-size: 10px; color: var(--bg); border-radius: 4px;
-                  padding: 1px 5px; margin-left: 6px; vertical-align: 2px;
-                  letter-spacing: 1px; text-transform: uppercase; }
-  .tag-want { background: var(--gold); } .tag-jab { background: var(--red); }
-  .tag-crack { background: var(--amber); } .tag-safe, .tag-react { background: var(--dim); }
-  .playerline .who { color: var(--green); }
-  .typing { color: var(--dim); font-style: italic; }
-  .typing .dots::after { content: ''; animation: dots 1.2s steps(4) infinite; }
-  @keyframes dots { 0% { content: ''; } 25% { content: '.'; }
-                    50% { content: '..'; } 75% { content: '...'; } }
-  .ending { background: var(--panel2); border: 1px solid var(--gold); border-radius: 10px;
-            padding: 16px 20px; white-space: pre-line; }
-  /* action bar */
-  footer { border-top: 1px solid var(--edge); background: var(--panel); padding: 12px 22px; }
-  #actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .mini .barwrap { flex: 1; height: 6px; }
+  .badge { display: inline-block; font-size: 9px; letter-spacing: 1px; color: #fff;
+           background: var(--red); border-radius: 4px; padding: 1px 5px; margin-top: 4px; }
+
+  footer { border-top: 1px solid var(--edge); background: var(--panel); padding: 10px 20px; }
+  #actions, #targets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
+  #targets { display: none; }
+  #targets.open { display: flex; }
   button {
     background: var(--panel2); color: var(--ink); border: 1px solid var(--edge);
-    border-radius: 8px; padding: 8px 14px; font-family: inherit; font-size: 13px;
+    border-radius: 8px; padding: 7px 12px; font-family: inherit; font-size: 12.5px;
     cursor: pointer; transition: border-color .15s;
   }
   button:hover:enabled { border-color: var(--gold); }
   button:disabled { opacity: .4; cursor: default; }
   button.primary { border-color: var(--gold); color: var(--gold); }
-  #targets { display: none; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-  #targets.open { display: flex; }
-  #sayrow { display: flex; gap: 8px; }
+  #sayrow { display: flex; gap: 7px; }
   #sayrow input {
     flex: 1; background: var(--panel2); border: 1px solid var(--edge); color: var(--ink);
-    border-radius: 8px; padding: 8px 12px; font-family: inherit; font-size: 14px;
+    border-radius: 8px; padding: 7px 11px; font-family: inherit; font-size: 13px;
   }
   #sayrow input:focus { outline: none; border-color: var(--gold); }
-  #llmnote { font-size: 11px; color: var(--dim); margin-top: 6px; }
+  #llmnote { font-size: 10px; color: var(--dim); margin-top: 5px; }
   @media (max-width: 760px) {
     main { flex-direction: column; }
     aside { width: 100%; border-left: none; border-top: 1px solid var(--edge);
             display: flex; gap: 8px; overflow-x: auto; }
-    .guest { min-width: 180px; }
+    .guest { min-width: 165px; }
+    #log { min-height: 70px; }
   }
 </style>
 </head>
@@ -111,50 +128,201 @@
   <button id="newbtn" title="Start a fresh episode">New episode</button>
 </header>
 <main>
-  <div id="feed"></div>
+  <div id="left">
+    <div id="stage">
+      <canvas id="scene" width="320" height="180"></canvas>
+      <div id="caption"></div>
+      <div id="bubble"><span class="bname"></span><span class="btext"></span></div>
+      <div id="typinglbl"><span class="tname"></span><span class="dots"></span></div>
+    </div>
+    <div id="log"></div>
+  </div>
   <aside id="guests"></aside>
 </main>
 <footer>
   <div id="targets"></div>
   <div id="actions"></div>
   <div id="sayrow">
-    <input id="sayinput" maxlength="140"
-           placeholder='Say something to the table&hellip; (they will react)'>
+    <input id="sayinput" maxlength="140" placeholder="Say something to the table... (they will react)">
     <button id="saybtn" class="primary">Say it</button>
   </div>
   <div id="llmnote"></div>
 </footer>
 <script>
 'use strict';
-let since = 0, state = null, busy = false;
 const $ = id => document.getElementById(id);
-const feed = $('feed');
-
-function el(cls, html) {
-  const d = document.createElement('div');
-  d.className = 'ev ' + cls;
-  d.innerHTML = html;
-  feed.appendChild(d);
-  feed.scrollTop = feed.scrollHeight;
-  return d;
-}
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function renderEvent(e) {
-  if (e.type === 'brief') el('brief', esc(e.text));
-  else if (e.type === 'round')
-    el('roundmark', 'Round ' + e.round + ' of ' + e.rounds);
-  else if (e.type === 'complication') el('comp', esc(e.text));
-  else if (e.type === 'narration') el('narr', esc(e.text));
-  else if (e.type === 'reveal') el('reveal', esc(e.text));
-  else if (e.type === 'player_line')
-    el('line playerline', '<span class="who">Margaret</span> &mdash; &ldquo;' + esc(e.text) + '&rdquo;');
-  else if (e.type === 'line')
-    el('line', '<span class="who">' + esc(e.name) + '</span>' +
-       '<span class="acttag tag-' + e.tag + '">' + e.tag + '</span>' +
-       ' &mdash; &ldquo;' + esc(e.text) + '&rdquo;');
-  else if (e.type === 'ending') el('ending', esc(e.text));
+/* ---------------- pixel scene ---------------- */
+// Seat layout and looks. Coordinates are in the 320x180 canvas space;
+// bubble anchors sit just above each head.
+const CAST = {
+  margaret: { x: 24,  y: 146, standing: true,
+              skin: '#e8b88a', hair: '#4a2f1d', style: 'bun',
+              shirt: '#3f7a78', extra: 'apron', anchor: [24, 100] },
+  roland:   { x: 62,  y: 112, skin: '#e3ac7e', hair: '#c9c3b8', style: 'side',
+              shirt: '#7a5a40', extra: 'glasses', anchor: [62, 80] },
+  barry:    { x: 112, y: 112, skin: '#e8b088', hair: '#b9b2a6', style: 'bald',
+              shirt: '#2e3450', extra: 'goldtie', anchor: [112, 80] },
+  dee:      { x: 158, y: 112, skin: '#eec39a', hair: '#e7c65e', style: 'wide',
+              shirt: '#c96a8d', extra: '', anchor: [158, 80] },
+  victor:   { x: 204, y: 112, skin: '#dfa87c', hair: '#5d4028', style: 'messy',
+              shirt: '#6f8aa8', extra: 'losstie', anchor: [204, 80] },
+  susan:    { x: 254, y: 112, skin: '#eab892', hair: '#a8502e', style: 'updo',
+              shirt: '#4d7a4a', extra: 'pearls', anchor: [254, 78] },
+};
+
+function px(c, color, x, y, w, h) { c.fillStyle = color; c.fillRect(x, y, w, h); }
+
+function drawPerson(c, o) {
+  const x = o.x, y = o.y;                       // y = bottom of torso
+  if (o.standing) { px(c, '#33261c', x-6, y, 5, 9); px(c, '#33261c', x+1, y, 5, 9);
+                    px(c, '#1d1512', x-7, y+9, 6, 3); px(c, '#1d1512', x+1, y+9, 6, 3); }
+  px(c, o.shirt, x-8, y-16, 16, 16);            // torso
+  px(c, o.skin, x-10, y-14, 3, 9);              // arms
+  px(c, o.skin, x+7, y-14, 3, 9);
+  px(c, o.skin, x-5, y-26, 10, 10);             // head
+  const h = o.hair;
+  if (o.style === 'bun')  { px(c, h, x-6, y-29, 12, 4); px(c, h, x-2, y-33, 5, 4); }
+  if (o.style === 'side') { px(c, h, x-6, y-24, 2, 6); px(c, h, x+4, y-24, 2, 6);
+                            px(c, h, x-6, y-27, 12, 3); }
+  if (o.style === 'bald') { px(c, h, x-6, y-23, 2, 5); px(c, h, x+4, y-23, 2, 5); }
+  if (o.style === 'wide') { px(c, h, x-7, y-29, 14, 5); px(c, h, x-7, y-25, 2, 9);
+                            px(c, h, x+5, y-25, 2, 9); }
+  if (o.style === 'messy'){ px(c, h, x-6, y-29, 12, 4); px(c, h, x-7, y-28, 2, 3);
+                            px(c, h, x+5, y-27, 2, 3); px(c, h, x-1, y-31, 4, 2); }
+  if (o.style === 'updo') { px(c, h, x-6, y-28, 12, 4); px(c, h, x-4, y-34, 8, 6); }
+  px(c, '#241a12', x-3, y-22, 2, 2);            // eyes
+  px(c, '#241a12', x+2, y-22, 2, 2);
+  px(c, '#a06848', x-1, y-18, 3, 1);            // mouth
+  if (o.extra === 'glasses') { px(c, '#111', x-4, y-23, 4, 1); px(c, '#111', x+1, y-23, 4, 1);
+                               px(c, '#111', x-1, y-22, 1, 1); }
+  if (o.extra === 'goldtie') px(c, '#d4a94e', x-1, y-15, 3, 9);
+  if (o.extra === 'losstie') { px(c, '#31394a', x-2, y-15, 3, 7); px(c, '#31394a', x+1, y-9, 3, 4); }
+  if (o.extra === 'pearls')  { px(c, '#f5f0e0', x-4, y-16, 2, 2); px(c, '#f5f0e0', x-1, y-15, 2, 2);
+                               px(c, '#f5f0e0', x+2, y-16, 2, 2); }
+  if (o.extra === 'apron')   { px(c, '#efe6d0', x-5, y-11, 10, 11); px(c, '#efe6d0', x-3, y-15, 6, 4); }
 }
+
+function drawScene() {
+  const c = $('scene').getContext('2d');
+  px(c, '#4b3a55', 0, 0, 320, 150);                       // wall
+  for (let i = 0; i < 320; i += 16) px(c, '#514060', i, 0, 3, 150);
+  px(c, '#3a2c22', 0, 144, 320, 6);                       // baseboard
+  px(c, '#2b2019', 0, 150, 320, 30);                      // floor
+  for (let i = 0; i < 320; i += 26) px(c, '#241b15', i, 150, 1, 30);
+  // window (night)
+  px(c, '#d8c9a6', 16, 26, 44, 50); px(c, '#141b30', 20, 30, 36, 42);
+  px(c, '#d8c9a6', 36, 30, 3, 42);  px(c, '#d8c9a6', 20, 49, 36, 3);
+  px(c, '#e8e3c8', 46, 36, 6, 6);   px(c, '#e8e3c8', 26, 42, 2, 2);
+  px(c, '#e8e3c8', 30, 34, 1, 1);   px(c, '#c8b573', 12, 24, 4, 54);
+  px(c, '#c8b573', 60, 24, 4, 54);
+  // painting
+  px(c, '#c8a04e', 198, 30, 40, 30); px(c, '#2f4a35', 202, 34, 32, 22);
+  px(c, '#7da469', 202, 46, 32, 10); px(c, '#a8c8d8', 206, 37, 10, 7);
+  // sideboard
+  px(c, '#4f3826', 272, 108, 42, 42); px(c, '#3a2a1c', 276, 114, 34, 3);
+  px(c, '#3a2a1c', 276, 126, 34, 3);  px(c, '#8a5a2a', 282, 100, 6, 8);
+  px(c, '#6a4a7a', 296, 98, 8, 10);
+  // chandelier
+  px(c, '#8a7340', 158, 0, 2, 12); px(c, '#c8a04e', 146, 12, 26, 4);
+  px(c, '#f0d060', 148, 8, 2, 4);  px(c, '#f0d060', 158, 8, 2, 4);
+  px(c, '#f0d060', 168, 8, 2, 4);  px(c, '#f5a623', 148, 6, 2, 2);
+  px(c, '#f5a623', 158, 6, 2, 2);  px(c, '#f5a623', 168, 6, 2, 2);
+  // guests behind the table first, then the table covers their laps
+  for (const id of ['roland', 'barry', 'dee', 'victor', 'susan']) drawPerson(c, CAST[id]);
+  px(c, '#f2e8d0', 44, 112, 232, 24);                     // tablecloth
+  px(c, '#ded2b5', 44, 112, 232, 3);
+  px(c, '#4f3826', 54, 136, 7, 16); px(c, '#4f3826', 259, 136, 7, 16);
+  for (const gx of [62, 112, 158, 204, 254]) {            // place settings
+    px(c, '#fdfaf0', gx-7, 118, 14, 4); px(c, '#d8cdb2', gx-5, 119, 10, 2);
+    px(c, '#7a2a3a', gx+9, 114, 3, 6);  px(c, '#c8bfa8', gx+9, 120, 3, 1);
+  }
+  px(c, '#c8a04e', 132, 108, 2, 8); px(c, '#f5a623', 132, 105, 2, 3);   // candles
+  px(c, '#c8a04e', 186, 108, 2, 8); px(c, '#f5a623', 186, 105, 2, 3);
+  drawPerson(c, CAST.margaret);                           // the host, up and about
+}
+
+/* --------------- bubbles & captions --------------- */
+function anchorPct(id) {
+  const [ax, ay] = (CAST[id] || CAST.margaret).anchor;
+  return [ax / 320 * 100, ay / 180 * 100];
+}
+function showBubble(id, name, text) {
+  const b = $('bubble');
+  const [l, t] = anchorPct(id);
+  // Keep the bubble on-screen but point its tail at the speaker.
+  const clamped = Math.min(Math.max(l, 24), 76);
+  b.querySelector('.bname').textContent = name;
+  b.querySelector('.btext').textContent = text;
+  b.style.left = clamped + '%';
+  b.style.top = t + '%';
+  b.style.setProperty('--tailshift',
+    ((l - clamped) / 100 * $('stage').clientWidth) + 'px');
+  b.style.display = 'block';
+}
+function hideBubble() { $('bubble').style.display = 'none'; }
+let captionTimer = null;
+function showCaption(text, isReveal) {
+  const cp = $('caption');
+  cp.textContent = text;
+  cp.className = isReveal ? 'reveal' : '';
+  cp.style.display = 'block';
+  clearTimeout(captionTimer);
+  captionTimer = setTimeout(() => { cp.style.display = 'none'; }, 6000);
+}
+function showTyping(name) {
+  $('typinglbl').querySelector('.tname').textContent = name + ' is thinking';
+  $('typinglbl').style.display = 'block';
+}
+function hideTyping() { $('typinglbl').style.display = 'none'; }
+
+/* --------------- script log --------------- */
+function logLine(cls, html) {
+  const d = document.createElement('div');
+  d.className = cls; d.innerHTML = html;
+  const log = $('log');
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+
+/* --------------- event presentation --------------- */
+async function presentEvents(events) {
+  for (const e of events) {
+    if (e.type === 'brief') {
+      logLine('sys', esc(e.text).replace(/\n/g, '<br>'));
+    } else if (e.type === 'round') {
+      logLine('sys', '&mdash;&mdash; Round ' + e.round + ' of ' + e.rounds + ' &mdash;&mdash;');
+    } else if (e.type === 'complication') {
+      showCaption(e.text, false);
+      logLine('sys', esc(e.text));
+      await sleep(1800);
+    } else if (e.type === 'narration') {
+      showCaption(e.text, false);
+      logLine('sys', esc(e.text));
+      await sleep(1200);
+    } else if (e.type === 'reveal') {
+      showCaption(e.text, true);
+      logLine('rev', esc(e.text));
+      await sleep(2600);
+    } else if (e.type === 'player_line') {
+      showBubble('margaret', 'Margaret', e.text);
+      logLine('', '<span class="who">Margaret:</span> "' + esc(e.text) + '"');
+      await sleep(1400);
+    } else if (e.type === 'line') {
+      showBubble(e.who, e.name, e.text);
+      logLine('', '<span class="who">' + esc(e.name) + ':</span> "' + esc(e.text) + '"');
+      await sleep(1600);
+    } else if (e.type === 'ending') {
+      hideBubble();
+      logLine('ending', esc(e.text));
+      showCaption('THE END -- full recap in the script below', false);
+    }
+  }
+}
+
+/* --------------- state & API --------------- */
+let since = 0, state = null, busy = false;
 
 function barColor(v, invert) {
   const good = invert ? v < 40 : v > 60;
@@ -222,26 +390,15 @@ async function api(path, body) {
     body: JSON.stringify(body) } : {};
   const r = await fetch(path + '?since=' + since, opts);
   const data = await r.json();
-  data.events.forEach(renderEvent);
   since = data.next;
   state = data.state;
+  await presentEvents(data.events);
   renderState();
-}
-
-let typingEl = null;
-function showTyping() {
-  hideTyping();
-  if (state.phase === 'npc' && state.next_speaker)
-    typingEl = el('typing', esc(state.next_speaker) +
-                  ' is choosing their words<span class="dots"></span>');
-}
-function hideTyping() {
-  if (typingEl) { typingEl.remove(); typingEl = null; }
 }
 
 async function pump() {
   while (state && state.phase === 'npc') {
-    showTyping();
+    if (state.next_speaker) showTyping(state.next_speaker);
     try { await api('/api/step', {}); }
     catch (err) { hideTyping(); return; }
     hideTyping();
@@ -265,11 +422,13 @@ async function act(id, target) {
 $('saybtn').onclick = () => act('say');
 $('sayinput').addEventListener('keydown', e => { if (e.key === 'Enter') act('say'); });
 $('newbtn').onclick = async () => {
-  feed.innerHTML = ''; since = 0;
+  if (busy) return;
+  $('log').innerHTML = ''; since = 0; hideBubble();
   await api('/api/new', {});
   pump();
 };
 
+drawScene();
 (async function boot() {
   await api('/api/state');
   pump();  // in case the page reloaded mid-scene
